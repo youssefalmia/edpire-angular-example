@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core'
 import type { EdpireSdk } from './edpire-sdk.types'
+import { EDPIRE_WORKSPACE } from './edpire.config'
 
 /**
  * Loads the Edpire CDN bundle, once, on demand.
@@ -21,13 +22,22 @@ import type { EdpireSdk } from './edpire-sdk.types'
 @Injectable({ providedIn: 'root' })
 export class EdpireSdkService {
   /**
-   * Pin the version. @edpire/sdk is pre-1.0, so a minor release can change
-   * behaviour. `@latest` means your production app silently changes on someone
-   * else's release schedule. Bump this deliberately.
+   * The script URL that updates itself. edpire.com answers with a short
+   * redirect to the exact 1.x file on jsDelivr, so a fix reaches your learners
+   * on their next page load and nobody edits this line again. A change you
+   * would have to act on comes as SDK 2.0 on `v2.js`, never here.
+   *
+   * With a Content-Security-Policy, allow both `https://edpire.com/sdk/` and
+   * `https://cdn.jsdelivr.net` in `script-src`: the first answers the tag, the
+   * second serves the file.
+   *
+   * To test every version yourself before your learners get it, pin one
+   * instead (https://cdn.jsdelivr.net/npm/@edpire/sdk@1.0.0/dist/umd/index.global.js)
+   * and bump it on purpose.
    */
-  private static readonly VERSION = '0.12.2'
-
-  private static readonly SRC = `https://cdn.jsdelivr.net/npm/@edpire/sdk@${EdpireSdkService.VERSION}/dist/umd/index.global.js`
+  private static readonly SRC = EDPIRE_WORKSPACE
+    ? `https://edpire.com/sdk/v1.js?w=${encodeURIComponent(EDPIRE_WORKSPACE)}`
+    : 'https://edpire.com/sdk/v1.js'
 
   /**
    * Cached so that two components mounting at once share one network request
@@ -60,7 +70,10 @@ export class EdpireSdkService {
         // Clear the cache so a later attempt can retry rather than being
         // handed back the rejected promise forever.
         this.loading = null
-        reject(new Error(`Could not load the Edpire SDK from ${EdpireSdkService.SRC}`))
+        reject(new Error(
+          `Could not load the Edpire SDK from ${EdpireSdkService.SRC}. Offline, or a Content-Security-Policy ` +
+          'without both https://edpire.com/sdk/ and https://cdn.jsdelivr.net in script-src.',
+        ))
       }
 
       document.head.appendChild(script)

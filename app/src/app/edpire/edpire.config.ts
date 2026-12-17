@@ -10,3 +10,15 @@
  * Leave this alone unless you run a staging or self-hosted Edpire.
  */
 export const EDPIRE_BASE_URL = 'https://edpire.com'
+
+/**
+ * Your workspace's slug: the `w=` in your script tag, under Settings ->
+ * Integrations in Edpire (`https://edpire.com/sdk/v1.js?w=<slug>`).
+ *
+ * It authorises nothing (the token does that). It lets Edpire keep your pages
+ * on a version for a while if a new one clashes with something on your page,
+ * without holding anyone else back, and lets Settings -> Integrations show
+ * that your pages follow v1. Left empty, the SDK still loads, on the version
+ * everyone gets.
+ */
+export const EDPIRE_WORKSPACE = ''

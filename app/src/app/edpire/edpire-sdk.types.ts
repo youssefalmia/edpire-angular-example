@@ -4,7 +4,8 @@
  * The bundle is loaded with a script tag, so it arrives as an untyped global.
  * These declarations are the only thing standing between that and `any`, which
  * `strict: true` will not let you get away with anyway. They are hand-written
- * against @edpire/sdk 0.12.2 and cover the exports this app uses.
+ * against @edpire/sdk 0.12.2, still hold for 1.x, and cover the exports this
+ * app uses.
  *
  * You do not need to install @edpire/sdk to use these. If you would rather have
  * the types come from the package itself, `npm i -D @edpire/sdk` and import

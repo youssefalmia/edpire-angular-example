@@ -89,10 +89,12 @@ This is the supported path for Angular, not a fallback. Vue, Svelte, Rails, Djan
 ```ts
 // The whole "installation", in edpire-sdk.service.ts
 const script = document.createElement('script')
-script.src = 'https://cdn.jsdelivr.net/npm/@edpire/sdk@0.12.2/dist/umd/index.global.js'
+script.src = 'https://edpire.com/sdk/v1.js?w=YOUR_WORKSPACE'   // your tag, from Settings -> Integrations
 document.head.appendChild(script)
 // -> window.EdpireSDK
 ```
+
+That URL updates itself: edpire.com redirects it to the exact 1.x file on jsDelivr, so every fix reaches your learners on their next page load and nobody edits the line again. See [The script URL](#the-script-url-updates-itself) below.
 
 `edpire-sdk.types.ts` gives that global a full TypeScript surface, so `strict: true` and `strictTemplates` stay on. Nothing in this repo uses `any`.
 
@@ -136,6 +138,8 @@ https://app.yourapp.com
 **Skip this and the player shows "Origin not allowed" on your very first run.** See [The origin allow-list](#the-origin-allow-list) below for why, and why it does not apply to the server routes.
 
 ### 3. Run the app
+
+Put your workspace's slug in `app/src/app/edpire/edpire.config.ts` (`EDPIRE_WORKSPACE`): it is the `w=` in **Settings → Integrations → Your script tag**. Optional: left empty, the SDK loads the version everyone gets.
 
 ```bash
 cd app
@@ -409,7 +413,9 @@ Every one of these is already handled in the code. They are listed because each 
 
 **Load the bundle lazily.** It is around 700 KB gzipped, because it carries React, a maths renderer and a rich-text engine. Put it in `angular.json`'s `scripts` array and every page pays for it. `edpire-sdk.service.ts` fetches it on the screen that needs it, once, cached.
 
-**Pin the SDK version.** `@edpire/sdk` is pre-1.0, so minor releases can change behaviour. `@latest` means your production app changes on someone else's release schedule. `EdpireSdkService.VERSION` pins it. Bump it on purpose.
+<a id="the-script-url-updates-itself"></a>**The script URL updates itself; give it your workspace.** `https://edpire.com/sdk/v1.js` answers with a short redirect to the exact 1.x file on jsDelivr. A new version reaches your pages on their next load, normally at night, and a page already open keeps the version it loaded, so no learner is switched mid-assessment. `v1` only carries what you don't have to act on: a change that needs something from you comes as SDK 2.0 on `v2.js`. `?w=` lets Edpire hold your pages on a version for a while if a new one clashes with your page, without holding anyone else back. To test every version yourself first, pin an exact one instead (`https://cdn.jsdelivr.net/npm/@edpire/sdk@1.0.0/dist/umd/index.global.js`) and bump it on purpose; never `@latest` or a range, which jsDelivr caches for up to 7 days.
+
+**With a Content-Security-Policy, allow two script sources.** `script-src https://edpire.com/sdk/ https://cdn.jsdelivr.net`: edpire.com answers the tag, jsDelivr serves the file, and with only one of them the browser blocks the script. The player also needs `connect-src https://edpire.com https://storage.edpire.com` and `img-src https://storage.edpire.com blob: data:`.
 
 **Do not page questions with `setContent()`.** It swaps the content and clears the feedback, but it does **not** clear collected answers: the runtime keeps one answer bus for the life of its React root, so `onAnswersChange` keeps reporting every answer that root has ever seen. Page through three questions and the third `/check` is sent the first two questions' answers as well, for nodes that are not on screen. Grading is by node ID so it often still looks right, which is exactly what makes it dangerous — the payloads are wrong long before anything visibly breaks, and the final submit carries the lot. Unmount and mount a fresh question instead. It is one teardown per question, not per keystroke.
 
@@ -437,12 +443,13 @@ Every one of these is already handled in the code. They are listed because each 
 |---|---|
 | "Origin not allowed" | `http://localhost:4200` is not registered. Integrations → Origins, exact match including port |
 | The list is empty | Nothing published in your org. Drafts never appear |
-| Player area is blank | The bundle did not load. Check the Network tab for `index.global.js` |
+| Player area is blank | The bundle did not load. Check the Network tab for `v1.js` (a 302) and then `index.global.js` |
 | Two scrollbars, or the paper cut off at the bottom | A container with a fixed height around the player. Use `min-height` (SDK 0.11.0 and later) |
 | The score is `null` in `onComplete` or in a review | The teacher set the assessment not to show the score to students (SDK 0.12.0). The browser never gets it; your server reads it from `GET /submissions/{id}` |
 | Teachers see `demo-learner-001`, not a name | `resolveLearner` returns a string, or the server is on `@edpire/sdk` before 0.12.1 |
 | "Failed to connect to Edpire" | Usually an origin problem wearing a network problem's clothes. Check the allow-list first |
-| `window.EdpireSDK is undefined` after the script loads | A Content Security Policy allowed the fetch and blocked the execution. Add the CDN to `script-src` |
+| "Could not load the Edpire SDK" | Offline, or a Content-Security-Policy that lacks `https://edpire.com/sdk/` or `https://cdn.jsdelivr.net` in `script-src`. It needs both |
+| The player shows "Try again" instead of the paper | The player crashed while drawing (SDK 1.0.0 and later): `onError` got `UNKNOWN` and Edpire already received a short report, with no learner data in it. Tell us which assessment |
 | Callback fires, UI does not update | Missing `NgZone.run()` in a zone.js app |
 | `/check` payload contains nodes from earlier questions | You paged with `setContent()`. Mount a fresh question per step |
 | Check button live on an untouched question | You tested `answers.length`, not answer content. See `edpire-answers.ts` |
@@ -479,7 +486,7 @@ Everything downstream keys off that string: [`GET /learners/{id}/results?learner
 
 ## Verified on
 
-Angular 21 (zoneless), TypeScript 5.9, `strict` and `strictTemplates` on, `@edpire/sdk` 0.12.1, Node 24. Exam Hall, Arcade and both review views were run end to end against a local Edpire on 25 November 2026, on a desktop and at phone width.
+Angular 21 (zoneless), TypeScript 5.9, `strict` and `strictTemplates` on, Node 24. On 17 December 2026 the player loaded `@edpire/sdk` 1.0.0 through `edpire.com/sdk/v1.js`, the server ran `@edpire/sdk` 1.0.0, and Exam Hall, Arcade and both review views were run end to end against a local Edpire on a desktop. The last check at phone width was on 25 November 2026, with 0.12.1.
 
 The integration code is version-agnostic: a script tag, `NgZone`, and `ElementRef` all work back to Angular 12. Signals and the `@if` template syntax are Angular 17+; on older versions use `*ngIf` and plain fields.
 
